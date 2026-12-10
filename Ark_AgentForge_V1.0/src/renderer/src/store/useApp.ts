@@ -136,7 +136,7 @@ interface AppState {
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
-  endpointId: 'ep-lab',
+  endpointId: 'ep-prod',
   defaultModel: '',
   sandbox: {
     workspaceRoot: '',

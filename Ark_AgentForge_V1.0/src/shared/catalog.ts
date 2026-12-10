@@ -84,8 +84,7 @@ export const IMPLEMENTED_TOOL_NAMES: readonly string[] = [
 /* ───────────────────────── 模型接入点 ───────────────────────── */
 
 export const ENDPOINT_PROFILES: EndpointProfile[] = [
-  { id: 'ep-lab', label: '测试环境 · 内网', baseUrl: 'http://192.168.50.211:8888/v1', hasKey: false },
-  { id: 'ep-prod', label: '发布 / 内测', baseUrl: 'https://agnetforge.fzarkstudio.com.cn/v1', hasKey: false }
+  { id: 'ep-prod', label: '官方接入点', baseUrl: 'https://agnetforge.fzarkstudio.com.cn/v1', hasKey: false }
 ]
 
 /* ───────────────────────── 种子数据 ───────────────────────── */
@@ -127,7 +126,7 @@ export const SEED_AGENTS: Agent[] = [
     model: '',
     temperature: 0.2,
     enabled: true,
-    memoryDigest: '已知内网文档站在 192.168.50.211；用户提到「那份表格」时指的是 Q3 成本拆分表。',
+    memoryDigest: '用户提到「那份表格」时指的是 Q3 成本拆分表；引用来源要精确到文件与段落。',
     turns: 92,
     createdAt: now - 28 * 24 * HOUR,
     lastActiveAt: now - 26 * HOUR
@@ -192,7 +191,7 @@ export const SEED_MEMORIES: MemoryEntry[] = [
   {
     id: 'mem-3',
     agentId: 'ag-qinghe',
-    content: '内网文档站 http://192.168.50.211 需要登录态才能访问 /internal 路径，公开路径可直接抓取。',
+    content: '内网文档站需要登录态才能访问 /internal 路径，公开路径可直接抓取。',
     weight: 0.81,
     tags: ['环境', '网络'],
     source: 'memory-agent',
