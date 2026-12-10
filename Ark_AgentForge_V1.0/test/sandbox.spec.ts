@@ -7,7 +7,7 @@
 import { decide, resolvePath, scanCommand, scanUrl } from '../src/shared/sandbox'
 import type { SandboxPolicy } from '../src/shared/types'
 
-const WS = 'C:\\Ark_AgentForge_V1.0'
+const WS = 'C:\\workspace\\agentforge'
 
 const BASE: SandboxPolicy = {
   workspaceRoot: WS,
@@ -38,9 +38,9 @@ function ruleHit(findings: Array<{ rule: string }>, rule: string): boolean {
 
 check('工作区内的文件算在里面', resolvePath(`${WS}\\src\\main\\index.ts`, WS).inside, true)
 check('工作区目录本身算在里面', resolvePath(WS, WS).inside, true)
-check('大小写不同仍算在里面', resolvePath('c:\\ark_agentforge_v1.0\\src', WS).inside, true)
-check('同级目录不算在里面', resolvePath('C:\\Ark_AgentForge_V1.0_backup\\x', WS).inside, false)
-check('前缀相似但不是子目录不算在里面', resolvePath('C:\\Ark_AgentForge_V1.0x\\y', WS).inside, false)
+check('大小写不同仍算在里面', resolvePath('c:\\workspace\\agentforge\\src', WS).inside, true)
+check('同级目录不算在里面', resolvePath('C:\\workspace\\agentforge_backup\\x', WS).inside, false)
+check('前缀相似但不是子目录不算在里面', resolvePath('C:\\workspace\\agentforgex\\y', WS).inside, false)
 
 const escaped = resolvePath(`${WS}\\..\\..\\Windows\\System32`, WS)
 check('.. 逃逸判不出来', escaped.inside, false)
@@ -154,7 +154,7 @@ check('network=allow 时放行 https', decide({ kind: 'net.fetch', url: 'https:/
 check('file:// 硬拒', decide({ kind: 'net.fetch', url: 'file:///C:/Windows/win.ini' }, BASE).verdict, 'denied')
 check(
   '内网地址只提示不额外拦',
-  ruleHit(scanUrl('http://192.168.50.211:8888/v1/models').findings, 'url-private-host'),
+  ruleHit(scanUrl('http://10.0.0.8:8888/v1/models').findings, 'url-private-host'),
   true
 )
 check('解析不了的地址算 guard', scanUrl('not a url').findings[0].severity, 'guard')
