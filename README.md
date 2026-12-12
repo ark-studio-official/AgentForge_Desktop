@@ -48,8 +48,8 @@ npm run build:win    # electron-builder 打包 Windows 安装包
 ## 路线图
 
 - [ ] 外部通道接入（飞书 / Lark、QQ Bot）
-- [ ] 多重验证的语义一致性判定
-- [ ] 补齐规划中的工具（`apply_patch`、`web_search`、`recall_memory` 等）
+- [x] 多重验证的语义一致性判定（数字粗判 + 模型语义裁判）
+- [ ] 补齐剩余规划工具（`web_search`、`sql_query`、`handoff`、`broadcast`、`ask_user`、`compact_context`）
 - [ ] Agent 间任务派活（`/handoff`）
 
 ## 许可

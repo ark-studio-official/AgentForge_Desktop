@@ -77,8 +77,15 @@ export const IMPLEMENTED_TOOL_NAMES: readonly string[] = [
   'search_files',
   'write_file',
   'edit_file',
+  'apply_patch',
   'run_command',
-  'fetch_url'
+  'kill_process',
+  'fetch_url',
+  'download_file',
+  'json_parse',
+  'csv_read',
+  'recall_memory',
+  'save_memory'
 ]
 
 /* ───────────────────────── 模型接入点 ───────────────────────── */

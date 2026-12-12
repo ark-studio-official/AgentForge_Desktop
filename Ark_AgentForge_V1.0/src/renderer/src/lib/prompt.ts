@@ -33,7 +33,8 @@ export function buildSystemPrompt(
   }
 
   const preset = findPreset(presetId)
-  const granted = tools.filter((t) => agent.tools.includes(t.id) && t.enabled).map((t) => t.name)
+  // 授权里存的是工具名（read_file 这种），不是描述符 id，两边必须用同一个键
+  const granted = tools.filter((t) => agent.tools.includes(t.name) && t.enabled).map((t) => t.name)
 
   parts.push(
     [

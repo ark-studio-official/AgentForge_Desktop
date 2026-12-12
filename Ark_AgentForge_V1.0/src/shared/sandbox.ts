@@ -30,6 +30,7 @@ export type GuardAction =
   | { kind: 'fs.write'; path: string }
   | { kind: 'shell'; command: string }
   | { kind: 'net.fetch'; url: string }
+  | { kind: 'process.kill'; pid: number }
 
 /* ─────────────────────────── 路径 ─────────────────────────── */
 
@@ -374,6 +375,19 @@ export function decide(action: GuardAction, policy: SandboxPolicy): GuardDecisio
         : levelToVerdict(policy.network, policy.onBlock)
 
       return { verdict, findings: scan.findings, subject: scan.url }
+    }
+
+    case 'process.kill': {
+      // 杀进程归子进程策略管：能起进程的策略档才有资格谈杀进程。
+      // 「只能杀本应用派生的进程」这条约束在工具侧的进程登记表里保证。
+      const findings: GuardFinding[] = [
+        { rule: 'process-kill', detail: `终止 PID ${action.pid} 的进程`, severity: 'info' }
+      ]
+      return {
+        verdict: levelToVerdict(policy.shell, policy.onBlock),
+        findings,
+        subject: `pid:${action.pid}`
+      }
     }
   }
 }

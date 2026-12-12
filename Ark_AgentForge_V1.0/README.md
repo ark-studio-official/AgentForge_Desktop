@@ -29,7 +29,7 @@
 
 ### 多重验证（抗幻觉）
 
-`/verify` 会另起一次**完全不带上下文**的模型请求——没有 system prompt、没有工具、没有历史——只把从对话中抽取出的用户核心诉求递进去裸答，再与主回答比对。结果挂在对应回答下方，可展开查看裸答模型看到了什么、答了什么，避免「验证通过」变成黑箱。`/naked` 可以单独索取一份零上下文回答。
+`/verify` 会另起一次**完全不带上下文**的模型请求——没有 system prompt、没有工具、没有历史——只把从对话中抽取出的用户核心诉求递进去裸答，再与主回答比对。比对分两道：先做关键数字的粗判；分歧或判不了时，再叫一次模型做语义裁判（这次允许带上下文——它是裁判，不是被验的对象）。结果挂在对应回答下方，可展开查看裸答模型看到了什么、答了什么，避免「验证通过」变成黑箱。`/naked` 可以单独索取一份零上下文回答。
 
 ### 命令系统
 
@@ -81,11 +81,18 @@ src/shared/     三端共享的类型、常量与纯逻辑（沙箱裁决引擎�
 
 ## 工具
 
-已实现并通过沙箱裁决的七个工具：
+已实现并通过沙箱裁决的十四个工具：
 
-`read_file` · `list_dir` · `search_files` · `write_file` · `edit_file` · `run_command` · `fetch_url`
+`read_file` · `list_dir` · `search_files` · `write_file` · `edit_file` · `apply_patch` · `run_command` · `kill_process` · `fetch_url` · `download_file` · `json_parse` · `csv_read` · `recall_memory` · `save_memory`
 
-工具目录中另规划了 `apply_patch`、`web_search`、`sql_query`、`recall_memory`、`save_memory`、`handoff` 等十三项，尚未实现；授权界面只列出真能运行的工具，避免「勾了却用不了」的静默失效。Agent 循环最多 8 轮工具调用，到顶即停并说明原因。
+几个值得一提的实现约定：
+
+- `apply_patch` 先把所有 hunk 在内存里算完，任何一处对不上就整体不写盘，等价于回滚
+- `kill_process` 只能终止本应用派生过的子进程（进程登记表保证），并照常过沙箱裁决
+- `download_file` 的落点固定在工作区 `downloads/` 目录内，文件名会剥掉路径分隔符
+- `recall_memory` / `save_memory` 操作的是应用自管的记忆存储，不是工作区文件
+
+工具目录中另规划了 `web_search`、`sql_query`、`handoff`、`broadcast`、`ask_user`、`compact_context` 六项，尚未实现；授权界面只列出真能运行的工具，避免「勾了却用不了」的静默失效。Agent 循环最多 8 轮工具调用，到顶即停并说明原因。
 
 ## 快速开始
 
@@ -113,8 +120,8 @@ npm run test:sandbox
 ## 路线图
 
 - [ ] 外部通道接入（飞书 / Lark、QQ Bot）
-- [ ] 多重验证的语义一致性判定（当前仅比对关键数字）
-- [ ] 补齐剩余 13 项规划工具
+- [x] 多重验证的语义一致性判定（数字粗判 + 模型语义裁判）
+- [ ] 补齐剩余规划工具（`web_search`、`sql_query`、`handoff`、`broadcast`、`ask_user`、`compact_context`）
 - [ ] Agent 间任务派活（`/handoff`）
 
 ## 许可

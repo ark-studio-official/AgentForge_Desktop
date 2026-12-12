@@ -85,6 +85,7 @@ const api = {
       runId: string
       endpoint: EndpointProfile
       model: string
+      agentId: string
       systemPrompt: string
       history: ChatMessage[]
       policy: SandboxPolicy
@@ -113,7 +114,15 @@ const api = {
       endpoint: EndpointProfile
       model: string
       question: string
-    }): Promise<{ answer: string; latencyMs: number }> => ipcRenderer.invoke('verify:naked', args)
+    }): Promise<{ answer: string; latencyMs: number }> => ipcRenderer.invoke('verify:naked', args),
+    /** 语义裁判：数字比对拿不准时再叫一次模型判一致性。这次允许带上下文，它是裁判不是被验对象 */
+    judge: (args: {
+      endpoint: EndpointProfile
+      model: string
+      question: string
+      main: string
+      clean: string
+    }): Promise<{ answer: string; latencyMs: number }> => ipcRenderer.invoke('verify:judge', args)
   }
 }
 
