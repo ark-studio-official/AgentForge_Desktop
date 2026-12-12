@@ -147,6 +147,12 @@ check('关掉破坏性拦截后降级成询问', noBlock.verdict, 'needs-approva
 const noBlockSsh = decide({ kind: 'fs.read', path: 'C:\\Users\\x\\.ssh\\id_rsa' }, { ...BASE, blockDestructive: false })
 check('凭据路径不受破坏性开关影响', noBlockSsh.verdict, 'denied')
 
+/* ── 终止进程 ── */
+
+check('process.kill 默认按子进程策略问一句', decide({ kind: 'process.kill', pid: 4242 }, BASE).verdict, 'needs-approval')
+check('process.kill 在 shell=deny 时拒', decide({ kind: 'process.kill', pid: 4242 }, { ...BASE, shell: 'deny' }).verdict, 'denied')
+check('process.kill 在 shell=allow 时放行', decide({ kind: 'process.kill', pid: 4242 }, { ...BASE, shell: 'allow' }).verdict, 'allowed')
+
 /* ── 网络 ── */
 
 check('https 按 network=ask 问', decide({ kind: 'net.fetch', url: 'https://example.com/a' }, BASE).verdict, 'needs-approval')

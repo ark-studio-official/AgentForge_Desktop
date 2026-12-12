@@ -67,7 +67,7 @@ interface AppState {
   probe: ProbeState
   /** 显式指派的应答者，null 表示走队长兜底 */
   answererId: string | null
-  /** 当前上下文估算 token，用于展示压缩进度 */
+  /** 当前上下文估算词元数，用于展示压缩进度 */
   contextTokens: number
   /* UI */
   view: ViewKey
@@ -718,6 +718,7 @@ export const useApp = create<AppState>()((set, get) => {
         runId,
         endpoint,
         model: s.settings.defaultModel,
+        agentId: agent.id,
         systemPrompt: buildSystemPrompt(
           agent,
           s.memories.filter((m) => m.agentId === agentId),
@@ -785,7 +786,29 @@ export const useApp = create<AppState>()((set, get) => {
         question: extracted.answer
       })
 
-      const agreement = sameConclusion(target.text, naked.answer)
+      // 先做数字比对；拿不准（分歧或判不了）再叫一次模型做语义裁判。
+      // 裁判允许带上下文——它是裁判，不是被验的对象，和裸答的约束不冲突。
+      let agreement = sameConclusion(target.text, naked.answer)
+      let divergence: string | undefined
+
+      if (agreement !== 'agree') {
+        try {
+          const judged = await window.api.verify.judge({
+            endpoint,
+            model: s.settings.defaultModel,
+            question: extracted.answer.trim(),
+            main: target.text,
+            clean: naked.answer
+          })
+          const parsed = parseJudge(judged.answer)
+          if (parsed) {
+            agreement = parsed.agreement
+            divergence = parsed.divergence || undefined
+          }
+        } catch {
+          // 裁判没跑成就保留数字比对的结论，不装成功
+        }
+      }
 
       set((st) => ({
         messages: st.messages.map((m) =>
@@ -798,6 +821,7 @@ export const useApp = create<AppState>()((set, get) => {
                   cleanAnswer: naked.answer,
                   agreement,
                   adopted: agreement === 'agree',
+                  ...(divergence ? { divergence } : {}),
                   latencyMs: Date.now() - startedAt + naked.latencyMs,
                   createdAt: Date.now()
                 }
@@ -930,8 +954,9 @@ function subscribeRuntime(
 /**
  * 两份回答算不算指向同一结论。
  *
- * 这里做的是**很粗**的判定：只看关键数字和结论词对不对得上。
- * 语义一致性要再叫一次模型判，那是下一阶段的事，现在不装。
+ * 数字比对是第一道粗判：只看关键数字对不对得上。
+ * 判成 agree 就直接采信；分歧或判不了时由模型做语义裁判（verify.judge），
+ * 那里才是细判，两者不混用。
  */
 function sameConclusion(main: string, clean: string): VerdictAgreement {
   const numbersOf = (text: string): string[] => text.match(/\d+(?:\.\d+)?%?/g) ?? []
@@ -944,6 +969,20 @@ function sameConclusion(main: string, clean: string): VerdictAgreement {
   for (const token of b) if (a.has(token)) overlap++
 
   return overlap > 0 ? 'agree' : 'dispute'
+}
+
+/** 解析裁判模型返回的 JSON。解析不出来返回 null，调用方保留粗判结果 */
+function parseJudge(raw: string): { agreement: VerdictAgreement; divergence?: string } | null {
+  const match = /\{[\s\S]*\}/.exec(raw)
+  if (!match) return null
+  try {
+    const parsed = JSON.parse(match[0]) as { agreement?: unknown; divergence?: unknown }
+    if (parsed.agreement !== 'agree' && parsed.agreement !== 'dispute') return null
+    const divergence = typeof parsed.divergence === 'string' ? parsed.divergence.trim() : undefined
+    return { agreement: parsed.agreement, ...(divergence ? { divergence } : {}) }
+  } catch {
+    return null
+  }
 }
 
 /* ─────────────────── 命令实现 ─────────────────── */

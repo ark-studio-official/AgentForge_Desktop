@@ -490,7 +490,7 @@ export function Composer() {
 
         <span
           className="flex items-center gap-1.5"
-          title={`压缩阈值 ${formatTokens(settings.compactThresholdTokens)} tokens`}
+          title={`压缩阈值 ${formatTokens(settings.compactThresholdTokens)} 词元`}
         >
           上下文
           <span className="relative h-1 w-16 overflow-hidden rounded-full bg-sunken">

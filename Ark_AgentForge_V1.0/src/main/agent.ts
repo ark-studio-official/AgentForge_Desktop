@@ -1,6 +1,6 @@
 import { chatStream, type ChatMessage, type LlmToolSpec } from './llm'
 import { findTool, toolSpecs, type ToolOutcome } from './tools'
-import { decide } from '../shared/sandbox'
+import { decide, type GuardAction, type GuardDecision, type Verdict } from '../shared/sandbox'
 import type { SandboxPolicy } from '../shared/types'
 
 /** 运行时向界面要一次授权。渲染层拒绝就当拦下处理。 */
@@ -14,6 +14,8 @@ export interface RunOptions {
   baseUrl: string
   apiKey?: string
   model: string
+  /** 本次应答的成员 id，读写自身记忆的工具要用 */
+  agentId: string
   /** system prompt，由调用方按人设 + 记忆拼好 */
   systemPrompt: string
   /** 本轮对话历史，不含 system */
@@ -22,7 +24,7 @@ export interface RunOptions {
   /** 这个成员被授权用到的工具名 */
   allowedTools: string[]
   temperature?: number
-  /** 最多连续跑多少轮工具。防止模型和工具互相踢皮球把 token 烧光 */
+  /** 最多连续跑多少轮工具。防止模型和工具互相踢皮球把词元烧光 */
   maxToolRounds?: number
   signal?: AbortSignal
   requestApproval: ApprovalRequester
@@ -38,6 +40,34 @@ export type RunEvent =
 
 const MAX_TOOL_ROUNDS = 8
 const ARGS_PREVIEW = 120
+
+const VERDICT_RANK: Record<Verdict, number> = { allowed: 0, 'needs-approval': 1, denied: 2 }
+
+/** 一个工具可能声明多条受裁决操作，取其中最严的一条，findings 合并 */
+function worstDecision(a: GuardDecision, b: GuardDecision): GuardDecision {
+  const winner = VERDICT_RANK[a.verdict] >= VERDICT_RANK[b.verdict] ? a : b
+  const seen = new Set(a.findings.map((f) => f.rule))
+  return {
+    verdict: winner.verdict,
+    subject: winner.subject,
+    findings: [...a.findings, ...b.findings.filter((f) => !seen.has(f.rule))]
+  }
+}
+
+/** 把工具声明的动作列表裁决成一条结果；没有声明就返回 undefined */
+function adjudicate(
+  actions: GuardAction | GuardAction[] | undefined,
+  policy: SandboxPolicy
+): GuardDecision | undefined {
+  if (!actions) return undefined
+  const list = Array.isArray(actions) ? actions : [actions]
+  let decision: GuardDecision | undefined
+  for (const action of list) {
+    const verdict = decide(action, policy)
+    decision = decision ? worstDecision(decision, verdict) : verdict
+  }
+  return decision
+}
 
 function preview(value: unknown): string {
   const text = typeof value === 'string' ? value : JSON.stringify(value)
@@ -158,8 +188,7 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<RunEvent> 
         outcome = { ok: false, output: `没有叫 ${name} 的工具` }
       } else {
         // 裁决统一在这里做，工具自己不做任何安全判断
-        const action = tool.guard?.(args)
-        const verdict = action ? decide(action, opts.policy) : undefined
+        const verdict = adjudicate(tool.guard?.(args), opts.policy)
 
         if (verdict && verdict.verdict === 'denied') {
           denied = verdict.findings.map((f) => f.detail).join('；')
@@ -168,12 +197,12 @@ export async function* runAgentTurn(opts: RunOptions): AsyncGenerator<RunEvent> 
           const reason = verdict.findings.map((f) => f.detail).join('；') || '当前策略要求确认'
           const approved = await opts.requestApproval({ tool: name, args, reason })
           if (approved) {
-            outcome = await tool.run(args, { policy: opts.policy, signal: opts.signal })
+            outcome = await tool.run(args, { policy: opts.policy, signal: opts.signal, agentId: opts.agentId })
           } else {
             outcome = { ok: false, output: '用户拒绝了这次调用，不要重试同一个动作。' }
           }
         } else {
-          outcome = await tool.run(args, { policy: opts.policy, signal: opts.signal })
+          outcome = await tool.run(args, { policy: opts.policy, signal: opts.signal, agentId: opts.agentId })
         }
       }
 

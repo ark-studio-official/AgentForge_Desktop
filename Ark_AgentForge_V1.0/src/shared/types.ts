@@ -220,7 +220,7 @@ export interface AppSettings {
   sandbox: SandboxPolicy
   /** 当前权限预设。/permission 切的就是这个，设置页改单项也会反推到这里 */
   permissionPreset: PermissionPresetId
-  /** 上下文超过该 token 数触发压缩 */
+  /** 上下文超过该词元数触发压缩 */
   compactThresholdTokens: number
   /** 记忆 Agent 挂掉时，用算法直接存 session */
   memoryFallbackEnabled: boolean

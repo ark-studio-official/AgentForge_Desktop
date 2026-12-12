@@ -2,11 +2,11 @@ import { join } from 'node:path'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { is } from '@electron-toolkit/utils'
-import { listModels } from './llm'
+import { listModels, chatOnce } from './llm'
 import type { ChatMessage } from './llm'
 import { nakedAnswer, runAgentTurn } from './agent'
 import { appendFallback, appendMemory, readMemories, rewriteMemories } from './memory'
-import { decide } from '../shared/sandbox'
+import { decide, type GuardAction } from '../shared/sandbox'
 import type { EndpointProfile, MemoryEntry, SandboxPolicy } from '../shared/types'
 
 /** 窗口底色跟随主题，切换时不闪 */
@@ -123,6 +123,8 @@ interface AgentRunArgs {
   runId: string
   endpoint: EndpointProfile
   model: string
+  /** 本次应答的成员 id，读写自身记忆的工具要用 */
+  agentId: string
   systemPrompt: string
   history: ChatMessage[]
   policy: SandboxPolicy
@@ -141,6 +143,7 @@ async function startTurn(args: AgentRunArgs): Promise<void> {
       baseUrl: args.endpoint.baseUrl,
       apiKey: all[args.endpoint.id],
       model: args.model,
+      agentId: args.agentId,
       systemPrompt: args.systemPrompt,
       history: args.history,
       policy: args.policy,
@@ -250,7 +253,18 @@ function registerIpc(): void {
   /* 沙箱自检：和 /sandbox 命令走同一套裁决 */
   ipcMain.handle(
     'sandbox:probe',
-    (_e, args: { kind: 'fs.read' | 'fs.write' | 'shell' | 'net.fetch'; value: string; policy: SandboxPolicy }) => {
+    (_e, args: { kind: GuardAction['kind']; value: string; policy: SandboxPolicy }) => {
+      if (args.kind === 'process.kill') {
+        const pid = Number(args.value)
+        if (!Number.isInteger(pid) || pid <= 0) {
+          return {
+            verdict: 'denied' as const,
+            findings: [{ rule: 'probe-invalid-pid', detail: 'PID 必须是一个正整数', severity: 'guard' as const }],
+            subject: args.value
+          }
+        }
+        return decide({ kind: 'process.kill', pid }, args.policy)
+      }
       const action =
         args.kind === 'shell'
           ? { kind: 'shell' as const, command: args.value }
@@ -289,6 +303,45 @@ function registerIpc(): void {
         apiKey: all[args.endpoint.id],
         model: args.model,
         question: args.question
+      })
+      return { answer, latencyMs: Date.now() - startedAt }
+    }
+  )
+
+  /* 多重验证的语义裁判：数字比对拿不准时再叫一次模型。
+     这次允许带上下文——它是裁判，不是被验的对象，和 verify:naked 的约束不冲突。 */
+  ipcMain.handle(
+    'verify:judge',
+    async (_e, args: { endpoint: EndpointProfile; model: string; question: string; main: string; clean: string }) => {
+      const all = await readSecrets()
+      const startedAt = Date.now()
+      const answer = await chatOnce({
+        baseUrl: args.endpoint.baseUrl,
+        apiKey: all[args.endpoint.id],
+        model: args.model,
+        temperature: 0,
+        messages: [
+          {
+            role: 'system',
+            content: [
+              '你是一个严谨的裁判。用户会给你一份用户诉求、两份对该诉求的回答。',
+              '判断两份回答是否指向同一个结论：意思相同、数字一致、没有互相矛盾的断言，就算一致；',
+              '结论不同、关键数字对不上、或一份否定另一份，就算分歧。表述风格差异不算分歧。',
+              '只输出一个 JSON 对象，格式：{"agreement":"agree"或"dispute","divergence":"分歧的一句话说明，一致时为空字符串"}',
+              '不要输出 JSON 以外的任何内容。'
+            ].join('\n')
+          },
+          {
+            role: 'user',
+            content: [
+              `用户诉求：${args.question}`,
+              '',
+              `回答 A（主回答）：\n${args.main.slice(0, 4000)}`,
+              '',
+              `回答 B（零上下文复核）：\n${args.clean.slice(0, 4000)}`
+            ].join('\n')
+          }
+        ]
       })
       return { answer, latencyMs: Date.now() - startedAt }
     }
