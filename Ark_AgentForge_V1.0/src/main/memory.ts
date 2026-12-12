@@ -85,7 +85,7 @@ export async function appendFallback(
   const entry: MemoryEntry = {
     id: `mem-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     agentId,
-    content: `压缩兜底直存 · ${new Date().toLocaleString('zh-CN', { hour12: false })} · 上下文约 ${contextTokens} tokens · ${reason}`,
+    content: `压缩兜底直存 · ${new Date().toLocaleString('zh-CN', { hour12: false })} · 上下文约 ${contextTokens} 词元 · ${reason}`,
     weight: 0.55,
     tags: ['兜底', '压缩', agentName],
     source: 'fallback',

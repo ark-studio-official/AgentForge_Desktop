@@ -226,7 +226,7 @@ export function SettingsView() {
                 <NumberInput
                   value={settings.compactThresholdTokens}
                   onChange={(compactThresholdTokens) => updateSettings({ compactThresholdTokens })}
-                  suffix="tokens"
+                  suffix="词元"
                   min={4000}
                   max={500000}
                   step={1000}

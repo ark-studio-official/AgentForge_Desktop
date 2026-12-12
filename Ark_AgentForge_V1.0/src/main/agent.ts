@@ -24,7 +24,7 @@ export interface RunOptions {
   /** 这个成员被授权用到的工具名 */
   allowedTools: string[]
   temperature?: number
-  /** 最多连续跑多少轮工具。防止模型和工具互相踢皮球把 token 烧光 */
+  /** 最多连续跑多少轮工具。防止模型和工具互相踢皮球把词元烧光 */
   maxToolRounds?: number
   signal?: AbortSignal
   requestApproval: ApprovalRequester

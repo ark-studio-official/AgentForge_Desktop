@@ -32,7 +32,7 @@ export function formatDuration(ms?: number): string {
   return `${Math.floor(ms / 60_000)}m${Math.round((ms % 60_000) / 1000)}s`
 }
 
-/** 上下文用量，token 数带千分位 */
+/** 上下文用量，词元数带千分位 */
 export function formatTokens(n: number): string {
   return n.toLocaleString('en-US')
 }

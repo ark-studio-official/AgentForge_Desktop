@@ -67,7 +67,7 @@ interface AppState {
   probe: ProbeState
   /** 显式指派的应答者，null 表示走队长兜底 */
   answererId: string | null
-  /** 当前上下文估算 token，用于展示压缩进度 */
+  /** 当前上下文估算词元数，用于展示压缩进度 */
   contextTokens: number
   /* UI */
   view: ViewKey
